@@ -111,13 +111,12 @@ def sample_frames(source: Source, num_samples: int, frame_skip: int) -> List[Fra
 
 
 def world_points(segment_length: float, radius: float) -> np.ndarray:
-    half_length = segment_length / 2.0
     return np.array(
         [
-            [-half_length, radius],
-            [half_length, radius],
-            [half_length, -radius],
-            [-half_length, -radius],
+            [0.0, 2.0 * radius],
+            [segment_length, 2.0 * radius],
+            [segment_length, 0.0],
+            [0.0, 0.0],
         ],
         dtype=np.float32,
     )
@@ -125,29 +124,28 @@ def world_points(segment_length: float, radius: float) -> np.ndarray:
 
 def discorectangle_points(segment_length: float, radius: float, samples: int = 50) -> np.ndarray:
     samples = max(2, samples)
-    half_length = segment_length / 2.0
 
     top = np.column_stack(
-        (np.linspace(-half_length, half_length, samples), np.full(samples, radius))
+        (np.linspace(0.0, segment_length, samples), np.full(samples, 2.0 * radius))
     )
 
     right_angles = np.linspace(np.pi / 2.0, -np.pi / 2.0, samples)
     right = np.column_stack(
         (
-            half_length + radius * np.cos(right_angles),
-            radius * np.sin(right_angles),
+            segment_length + radius * np.cos(right_angles),
+            radius + radius * np.sin(right_angles),
         )
     )
 
     bottom = np.column_stack(
-        (np.linspace(half_length, -half_length, samples), np.full(samples, -radius))
+        (np.linspace(segment_length, 0.0, samples), np.zeros(samples))
     )
 
     left_angles = np.linspace(-np.pi / 2.0, -3.0 * np.pi / 2.0, samples)
     left = np.column_stack(
         (
-            -half_length + radius * np.cos(left_angles),
-            radius * np.sin(left_angles),
+            radius * np.cos(left_angles),
+            radius + radius * np.sin(left_angles),
         )
     )
 
