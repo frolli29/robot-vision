@@ -1,0 +1,1 @@
+"""Interactive discorectangle camera calibration."""
