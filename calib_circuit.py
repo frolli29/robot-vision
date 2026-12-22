@@ -10,6 +10,9 @@ import cv2
 import numpy as np
 
 
+SEGMENT_LENGTH_M = 5.27
+RADIUS_M = 1.53
+
 Frame = Tuple[int, np.ndarray]
 Source = Union[int, str]
 
@@ -22,18 +25,6 @@ def parse_args() -> argparse.Namespace:
         "--source",
         default="0",
         help="Index de camera USB (ex. 0) ou chemin d'une video. Defaut : 0.",
-    )
-    parser.add_argument(
-        "--length",
-        type=float,
-        required=True,
-        help="Longueur L entre les centres des deux demi-cercles.",
-    )
-    parser.add_argument(
-        "--radius",
-        type=float,
-        required=True,
-        help="Rayon r des demi-cercles, dans la meme unite que L.",
     )
     parser.add_argument(
         "--samples",
@@ -53,8 +44,6 @@ def parse_args() -> argparse.Namespace:
         help="Fichier INI de destination. Defaut : calib_circuit.ini.",
     )
     args = parser.parse_args()
-    if args.length <= 0 or args.radius <= 0:
-        parser.error("L et r doivent etre strictement positifs.")
     if args.samples < 1:
         parser.error("--samples doit etre au moins 1.")
     if args.frame_skip < 1:
@@ -348,9 +337,10 @@ class CalibrationApp:
 def main() -> None:
     args = parse_args()
     source = parse_source(args.source)
+    print(f"Dimensions fixees : L = {SEGMENT_LENGTH_M} m, r = {RADIUS_M} m")
     print("Lecture et selection d'images regulierement espacees...")
     frames = sample_frames(source, args.samples, args.frame_skip)
-    plan_points = world_points(args.length, args.radius)
+    plan_points = world_points(SEGMENT_LENGTH_M, RADIUS_M)
 
     print("Ordre des quatre clics :")
     for number, point in enumerate(plan_points, start=1):
@@ -360,8 +350,8 @@ def main() -> None:
     app = CalibrationApp(
         frames,
         plan_points,
-        args.length,
-        args.radius,
+        SEGMENT_LENGTH_M,
+        RADIUS_M,
         source,
         Path(args.output),
     )
