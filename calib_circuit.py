@@ -166,8 +166,6 @@ def write_calibration(
     path: Path,
     homography: np.ndarray,
     image_points: np.ndarray,
-    segment_length: float,
-    radius: float,
 ) -> None:
     image_points = np.asarray(image_points, dtype=np.float32)
     if image_points.shape != (4, 2):
@@ -176,8 +174,6 @@ def write_calibration(
     config = configparser.ConfigParser()
     config["calibration"] = {
         "date": datetime.now().astimezone().isoformat(timespec="seconds"),
-        "segment_length": str(segment_length),
-        "radius": str(radius),
         "convention": "H plan vers image ; utiliser l'inverse pour image vers plan",
     }
     config["points"] = {}
@@ -276,8 +272,6 @@ class CalibrationApp:
             self.output,
             self.homography,
             image_points,
-            self.segment_length,
-            self.radius,
         )
         self.message = f"Calibration enregistree : {self.output}"
         print(self.message)
