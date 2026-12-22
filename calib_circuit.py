@@ -211,7 +211,6 @@ class CalibrationApp:
         self.points: List[Tuple[int, int]] = []
         self.dragged_point = -1
         self.homography = None
-        self.homography_frame = None
         self.projected_curve = None
         self.message = ""
         self.window_name = "Calibration du circuit"
@@ -249,11 +248,9 @@ class CalibrationApp:
             self.projected_curve = project_discorectangle(
                 self.homography, self.segment_length, self.radius
             )
-            self.homography_frame = (self.index, self.frames[self.index][0])
             self.message = "Homographie calculee. Appuyez sur S pour enregistrer."
         except (RuntimeError, ValueError, cv2.error) as error:
             self.homography = None
-            self.homography_frame = None
             self.projected_curve = None
             self.message = str(error)
 
@@ -261,7 +258,6 @@ class CalibrationApp:
         self.points = []
         self.dragged_point = -1
         self.homography = None
-        self.homography_frame = None
         self.projected_curve = None
         self.message = "Selection reinitialisee."
 
@@ -271,16 +267,16 @@ class CalibrationApp:
         self.message = ""
 
     def save(self) -> None:
-        if self.homography is None or self.homography_frame is None:
+        if self.homography is None:
             self.message = "Calculez d'abord l'homographie avec quatre points."
             return
-        image_position, frame_index = self.homography_frame
+        frame_index, _ = self.frames[self.index]
         write_calibration(
             self.output,
             self.homography,
             self.source,
             frame_index,
-            image_position,
+            self.index,
             self.segment_length,
             self.radius,
         )
