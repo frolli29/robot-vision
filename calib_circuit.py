@@ -209,7 +209,9 @@ class CalibrationApp:
         self.output = output
         self.index = 0
         self.points: List[Tuple[int, int]] = []
+        self.dragged_point = -1
         self.homography = None
+        self.homography_frame = None
         self.projected_curve = None
         self.message = ""
         self.window_name = "Calibration du circuit"
@@ -217,13 +219,28 @@ class CalibrationApp:
         cv2.setMouseCallback(self.window_name, self.on_mouse)
 
     def on_mouse(self, event: int, x: int, y: int, flags: int, param: object) -> None:
-        if event != cv2.EVENT_LBUTTONDOWN or self.homography is not None:
+        if event == cv2.EVENT_LBUTTONDOWN:
+            self.dragged_point = -1
+            for index, (point_x, point_y) in enumerate(self.points):
+                if (x - point_x) ** 2 + (y - point_y) ** 2 <= 144:
+                    self.dragged_point = index
+                    break
+            if self.dragged_point >= 0:
+                return
+            if len(self.points) < 4:
+                self.points.append((x, y))
+                if len(self.points) == 4:
+                    self.compute()
             return
-        if len(self.points) >= 4:
+
+        if event == cv2.EVENT_MOUSEMOVE and self.dragged_point >= 0:
+            self.points[self.dragged_point] = (x, y)
             return
-        self.points.append((x, y))
-        if len(self.points) == 4:
-            self.compute()
+
+        if event == cv2.EVENT_LBUTTONUP and self.dragged_point >= 0:
+            self.dragged_point = -1
+            if len(self.points) == 4:
+                self.compute()
 
     def compute(self) -> None:
         try:
@@ -232,34 +249,38 @@ class CalibrationApp:
             self.projected_curve = project_discorectangle(
                 self.homography, self.segment_length, self.radius
             )
+            self.homography_frame = (self.index, self.frames[self.index][0])
             self.message = "Homographie calculee. Appuyez sur S pour enregistrer."
         except (RuntimeError, ValueError, cv2.error) as error:
             self.homography = None
+            self.homography_frame = None
             self.projected_curve = None
             self.message = str(error)
 
     def reset(self) -> None:
         self.points = []
+        self.dragged_point = -1
         self.homography = None
+        self.homography_frame = None
         self.projected_curve = None
         self.message = "Selection reinitialisee."
 
     def navigate(self, offset: int) -> None:
         self.index = (self.index + offset) % len(self.frames)
-        self.reset()
+        self.dragged_point = -1
         self.message = ""
 
     def save(self) -> None:
-        if self.homography is None:
+        if self.homography is None or self.homography_frame is None:
             self.message = "Calculez d'abord l'homographie avec quatre points."
             return
-        frame_index, _ = self.frames[self.index]
+        image_position, frame_index = self.homography_frame
         write_calibration(
             self.output,
             self.homography,
             self.source,
             frame_index,
-            self.index,
+            image_position,
             self.segment_length,
             self.radius,
         )
@@ -276,7 +297,7 @@ class CalibrationApp:
             cv2.polylines(image, [curve], True, (0, 255, 0), 2)
 
         for number, (x, y) in enumerate(self.points, start=1):
-            cv2.circle(image, (x, y), 5, (0, 0, 255), -1)
+            cv2.circle(image, (x, y), 7, (0, 0, 255), -1)
             cv2.putText(
                 image,
                 str(number),
@@ -292,6 +313,7 @@ class CalibrationApp:
             f"Image {self.index + 1}/{len(self.frames)} - index {frame_index}",
             "Clics : 1 haut gauche, 2 haut droit, 3 bas droit, 4 bas gauche",
             f"Points selectionnes : {len(self.points)}/4",
+            "Glisser un point avec la souris pour le deplacer",
             "P/N : image precedente/suivante | R : reset | S : sauvegarder | Q : quitter",
         ]
         if self.message:
@@ -301,11 +323,11 @@ class CalibrationApp:
             cv2.putText(
                 image,
                 line,
-                (10, 25 + 25 * line_index),
+                (10, 30 + 30 * line_index),
                 cv2.FONT_HERSHEY_SIMPLEX,
-                0.5,
-                (0, 255, 255),
-                1,
+                0.65,
+                (0, 0, 255),
+                2,
                 cv2.LINE_AA,
             )
         return image
@@ -346,6 +368,7 @@ def main() -> None:
     for number, point in enumerate(plan_points, start=1):
         print(f"  {number} : ({point[0]:.6g}, {point[1]:.6g})")
     print("Sur chaque image, P/N navigue, R reinitialise, S sauvegarde et Q quitte.")
+    print("Les points sont conserves lors de la navigation et deplacables a la souris.")
 
     app = CalibrationApp(
         frames,
