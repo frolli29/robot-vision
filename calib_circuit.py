@@ -165,22 +165,25 @@ def project_discorectangle(
 def write_calibration(
     path: Path,
     homography: np.ndarray,
-    source: Source,
-    frame_index: int,
-    image_index: int,
+    image_points: np.ndarray,
     segment_length: float,
     radius: float,
 ) -> None:
+    image_points = np.asarray(image_points, dtype=np.float32)
+    if image_points.shape != (4, 2):
+        raise ValueError("Quatre points image sont necessaires.")
+
     config = configparser.ConfigParser()
     config["calibration"] = {
         "date": datetime.now().astimezone().isoformat(timespec="seconds"),
-        "source": str(source),
-        "frame_index": str(frame_index),
-        "image_index": str(image_index),
         "segment_length": str(segment_length),
         "radius": str(radius),
         "convention": "H plan vers image ; utiliser l'inverse pour image vers plan",
     }
+    config["points"] = {}
+    for index, (x, y) in enumerate(image_points, start=1):
+        config["points"][f"point_{index}_x"] = format(float(x), ".17g")
+        config["points"][f"point_{index}_y"] = format(float(y), ".17g")
     config["homography"] = {
         f"h{row + 1}{column + 1}": format(homography[row, column], ".17g")
         for row in range(3)
@@ -198,14 +201,12 @@ class CalibrationApp:
         plan_points: np.ndarray,
         segment_length: float,
         radius: float,
-        source: Source,
         output: Path,
     ) -> None:
         self.frames = frames
         self.plan_points = plan_points
         self.segment_length = segment_length
         self.radius = radius
-        self.source = source
         self.output = output
         self.index = 0
         self.points: List[Tuple[int, int]] = []
@@ -270,13 +271,11 @@ class CalibrationApp:
         if self.homography is None:
             self.message = "Calculez d'abord l'homographie avec quatre points."
             return
-        frame_index, _ = self.frames[self.index]
+        image_points = np.array(self.points, dtype=np.float32)
         write_calibration(
             self.output,
             self.homography,
-            self.source,
-            frame_index,
-            self.index,
+            image_points,
             self.segment_length,
             self.radius,
         )
@@ -371,7 +370,6 @@ def main() -> None:
         plan_points,
         SEGMENT_LENGTH_M,
         RADIUS_M,
-        source,
         Path(args.output),
     )
     app.run()
